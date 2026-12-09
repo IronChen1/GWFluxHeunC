@@ -1,59 +1,58 @@
-# Gravitational-Wave Fluxes from Generic Kerr Orbits via a Unified HeunC Framework
-The code is developed and maintained by Changkai Chen.
+# GWFluxHeunC
 
-# How to cite
-```text
-@article{Chen:2026bym,
-    author = "Chen, Changkai and Cao, Zhoujian and Jing, Jiliang",
-    title = "{Efficient and Stable Computation of Gravitational-Wave Fluxes from Generic Kerr Orbits via a Unified HeunC Framework}",
-    eprint = "2605.09250",
-    archivePrefix = "arXiv",
-    primaryClass = "gr-qc",
-    month = "5",
-    year = "2026"}
- ```
-# 📥 Download & Installation Guide
+GWFluxHeunC computes gravitational-wave energy fluxes at infinity and at the horizon for bound black-hole orbits using radial solutions built from confluent Heun functions. The code is developed and maintained by Changkai Chen.
 
-> **⚠️ Important Note for Downloading:**
-> The software package is provided as **split archives** (multi-part zip files).
-> - **Direct Download:** You must download **all** parts (`.z01`, `.z02`, ..., `.zip`) and place them in the **same folder** before extracting.
-> - **BitTorrent:** If you have trouble downloading the files directly, please use the provided `.torrent` file.
-> - **Support:** If you still encounter difficulties, please email me at **ckchen@mail.bnu.edu.cn**.
+| Version | How to run it | Start here |
+|---|---|---|
+| C++17 solver | Build on Linux or Windows. Choose an orbit and mode bounds on the command line. Python and MATLAB plotting scripts are included. | [C++ guide and four worked examples](cpp/README.md) |
+| MATLAB application | Install the flux calculator and MATLAB Runtime R2025a. | [Installation and user guide](#matlab-application) · [Windows package](Package/Windows/) · [Linux package](Package/Linux/) |
 
-# GW Flux Calculator - User Guide
+## C++ quick start
 
-##  Windows Guide
+From the repository root on Linux, build the solver and compute the energy fluxes of a circular equatorial Kerr orbit with $a/M=0.34620082222366028$, $p/M=10.068290089807739$, and $\ell_{\max}=18$.
 
-### 1. Install MATLAB Runtime R2025a
+```sh
+cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build cpp/build
+./cpp/build/gwflux circular orbit 0.34620082222366028 10.068290089807739 18
+```
+
+The JSON output includes `flux_inf` (energy radiated to infinity) and `flux_hor` (energy flowing into the horizon). For Windows build commands, mode cutoffs, expected fluxes and plotting instructions for eccentric Schwarzschild, circular equatorial Kerr, spherical Kerr and generic Kerr orbits, see the [C++ guide](cpp/README.md).
+
+## MATLAB application
+
+Download the [Windows](Package/Windows/) or [Linux](Package/Linux/) installer. Download every part for your platform (`.z01`, `.z02`, …, `.zip`) into one directory, then open the final `.zip` with a split-archive extractor. Each directory also includes a BitTorrent download option. For help with the packages, contact **ckchen@mail.bnu.edu.cn**.
+
+### Windows
+
+#### 1. Install MATLAB Runtime R2025a
 1. Extract `MATLAB_Runtime_R2025a_win64.zip`.
 2. Run `setup.exe`.
 3. Accept the license agreement and follow the wizard.
 4. Default path: `C:\Program Files\MATLAB\MATLAB Runtime\R2025a`.
 5. Wait 5–10 minutes, then **restart your computer**.
 
-### 2. Install Application
+#### 2. Install Application
 1. Double-click `GW_Flux_Calculator.exe` (the installer).
 2. Follow the installation wizard.
 3. Default install folder: `C:\Program Files\GW_Flux_Calculator`.
 
-### 3. Run Application
+#### 3. Run Application
 1. Open the installation folder.
 2. **Double-click `GW_Flux_Calculator.exe`**.
 3. A **parameter input window** will pop up automatically.
 4. Enter the black hole spin parameter `a` (must satisfy `|a| < 1`, e.g., `0.5`) and click **OK**.
 
-### 4. Output Files
+#### 4. Output Files
 - The program automatically generates a report: `GWFlux_Report_a=0.X.txt`
 - **Location:** Usually saved in the application folder or `C:\Users\<YourName>\Documents\MATLAB\`.
 - **Content:** Parameter config, total energy flux summary, and detailed mode components (16 significant digits).
 
 ---
 
-# GW Flux Calculator - User Guide
+### Linux
 
-## 🐧 Linux Guide
-
-### 1. Install MATLAB Runtime R2025a
+#### 1. Install MATLAB Runtime R2025a
 1. Extract `MATLAB_Runtime_R2025a_glnxa64.zip`.
 2. Open terminal in the extracted folder and run:
    ```bash
@@ -72,14 +71,14 @@ The code is developed and maintained by Changkai Chen.
    sudo apt install -y libx11-6 libxrender1 libxtst6 libstdc++6 libgomp1
    ```
 
-### 2. Install Application
+#### 2. Install Application
 ```bash
 chmod +x GW_Flux_Calculator.install
 ./GW_Flux_Calculator.install
 ```
 Default install path: `~/GW_Flux_Calculator`
 
-### 3. Run Application
+#### 3. Run Application
 
 **Method 1: Using the Run Script (Recommended)**
 
@@ -97,7 +96,7 @@ Default install path: `~/GW_Flux_Calculator`
 
 3. The terminal will prompt:
    ```text
-   Please enter the spin parameter a (|a| < 1): 
+   Please enter the spin parameter a (|a| < 1):
    ```
    Type your value (e.g., `0.5`) and press Enter.
 
@@ -110,10 +109,30 @@ cd ~/GW_Flux_Calculator/application/
 ```
 Then enter parameter `a` when prompted.
 
-### 4. Output Files
+#### 4. Output Files
 - The program automatically generates: `GWFlux_Report_a=0.X.txt`
 - **Location:** Typically `/root/MathWorks/MatlabRuntimeCache/R2025a/` or the current working directory (if writable).
 - **Content:** Same as Windows version.
 
 ---
 **Version:** 1.0 | **MATLAB Runtime:** R2025a | **Support:** ckchen@mail.bnu.edu.cn
+
+## Citation
+
+Changkai Chen, Zhoujian Cao, and Jiliang Jing, “Efficient and stable computation of gravitational-wave fluxes from generic Kerr orbits via a unified Heun-function framework,” *Physical Review D* **114**(6), 063002 (2026). [DOI](https://doi.org/10.1103/nngm-dhpl) · [arXiv:2605.09250](https://arxiv.org/abs/2605.09250)
+
+```bibtex
+@article{Chen:2026bym,
+    author = "Chen, Changkai and Cao, Zhoujian and Jing, Jiliang",
+    title = "{Efficient and stable computation of gravitational-wave fluxes from generic Kerr orbits via a unified Heun-function framework}",
+    eprint = "2605.09250",
+    archivePrefix = "arXiv",
+    primaryClass = "gr-qc",
+    doi = "10.1103/nngm-dhpl",
+    journal = "Phys. Rev. D",
+    volume = "114",
+    number = "6",
+    pages = "063002",
+    year = "2026"
+}
+```

@@ -1,0 +1,5 @@
+name	arguments	modes	ref_flux_inf	ref_flux_hor
+schwarzschild_eccentric	eccentric list 0 9.9888347820624936 0.42857510266944454 examples/schwarzschild_eccentric.modes --nr 129	4032	4.1869706738582901e-05	4.7254530741076899e-08
+kerr_circular	circular list 0.34620082222366028 10.068290089807739 examples/kerr_circular.modes	299	2.7372670047639031e-05	-8.9246352549556184e-09
+kerr_spherical	spherical list 0.7375 10.037189478843736 0.525 examples/kerr_spherical.modes --nt 129	3135	2.1814812690512683e-05	-1.6222395625703858e-08
+kerr_generic	list 0.9 6 0.1 0.9396926207859084 examples/kerr_generic.modes --nr 129 --nt 129	3400	0.0002872348622998063	-2.0105178757072219e-06
