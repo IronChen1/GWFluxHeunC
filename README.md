@@ -23,6 +23,15 @@ The JSON output includes `flux_inf` (energy radiated to infinity) and `flux_hor`
 
 The C++ solver uses a uniform grid of **128 intervals per varying half-period** by default. For a generic Kerr orbit this gives $129\times129$ nodes including the endpoints, equivalent to `--nr 129 --nt 129`.
 
+**Try the four examples.** On Windows, follow the [direct MinGW-w64 build instructions](cpp/README.md#windows-with-mingw-w64-only). To check your build against the saved pybhpt fluxes for all four example mode lists, run the following from the repository root:
+
+```powershell
+cd cpp
+py tests/check_examples.py build/gwflux.exe
+```
+
+On Linux, use `python3 tests/check_examples.py build/gwflux` from `cpp/`. This check uses only the Python standard library. The [orbit examples](cpp/README.md#compute-the-orbit-averaged-flux) give the parameters and mode bounds for computing each total flux.
+
 ## Energy flux by multipole degree
 
 ![Energy flux by multipole degree for four orbits: eccentric Schwarzschild, circular equatorial Kerr, spherical Kerr and generic Kerr](cpp/examples/mode_spectra.png)
