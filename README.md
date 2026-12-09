@@ -5,9 +5,11 @@ GWFluxHeunC computes gravitational-wave energy fluxes at infinity and at the hor
 | Version | How to run it | Start here |
 |---|---|---|
 | C++17 solver | Build on Linux or Windows. Choose an orbit and mode bounds on the command line. Python and MATLAB plotting scripts are included. | [C++ guide and four worked examples](cpp/README.md) |
-| MATLAB application | Install the flux calculator and MATLAB Runtime R2025a. | [Installation and user guide](#matlab-application) · [Windows package](Package/Windows/) · [Linux package](Package/Linux/) |
+| MATLAB application | Install the flux calculator and MATLAB Runtime R2025a. | [Installation and user guide](#matlab-application) · [Windows installer](https://github.com/IronChen1/GWFluxHeunC/releases/download/matlab-v1.0/GW_Flux_Calculator.exe) · [Linux installer](https://github.com/IronChen1/GWFluxHeunC/releases/download/matlab-v1.0/GW_Flux_Calculator.install) |
 
 ## C++ quick start
+
+[Download the C++ source ZIP](https://github.com/IronChen1/GWFluxHeunC/archive/refs/heads/main.zip), or clone the current source with `git clone --depth 1 https://github.com/IronChen1/GWFluxHeunC.git`.
 
 From the repository root on Linux, build the solver and compute the energy fluxes of a circular equatorial Kerr orbit with $a/M=0.34620082222366028$, $p/M=10.068290089807739$, and $\ell_{\max}=18$.
 
@@ -29,7 +31,7 @@ Each panel follows a single orbit. Each blue circle gives the energy flux to inf
 
 ## MATLAB application
 
-Download the [Windows](Package/Windows/) or [Linux](Package/Linux/) installer. Download every part for your platform (`.z01`, `.z02`, …, `.zip`) into one directory, then open the final `.zip` with a split-archive extractor. Each directory also includes a BitTorrent download option. For help with the packages, contact **ckchen@mail.bnu.edu.cn**.
+Download one installer for your platform: [Windows (.exe)](https://github.com/IronChen1/GWFluxHeunC/releases/download/matlab-v1.0/GW_Flux_Calculator.exe) or [Linux (.install)](https://github.com/IronChen1/GWFluxHeunC/releases/download/matlab-v1.0/GW_Flux_Calculator.install). Both use MATLAB Runtime R2025a. The [release page](https://github.com/IronChen1/GWFluxHeunC/releases/tag/matlab-v1.0) also provides SHA-256 checksums and the original BitTorrent files. For installation help, contact **ckchen@mail.bnu.edu.cn**.
 
 ### Windows
 
