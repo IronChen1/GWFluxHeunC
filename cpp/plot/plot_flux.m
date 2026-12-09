@@ -11,9 +11,10 @@ end
 [~, name, ext] = fileparts(source);
 if strcmpi(ext, ".csv")
     data = read_mode_csv(source);
+    panelTitle = "Energy flux by multipole degree: " + name;
+    panelLabel = strings(0);
 else
-    data = run_example(source, executable);
-    name = source;
+    [data, panelTitle, panelLabel] = run_example(source, executable);
 end
 required = ["ell", "flux_inf", "flux_hor"];
 if isempty(data) || ~all(ismember(required, string(data.Properties.VariableNames)))
@@ -51,16 +52,19 @@ else
 end
 ax.YGrid = 'on';
 xlabel(ax, 'Multipole degree $\ell$', 'Interpreter', 'latex');
-ylabel(ax, '$\left|\sum_{m,n,k}\dot{E}_{\ell mnk}\right|$', 'Interpreter', 'latex');
-title(ax, replace(name,"_"," ") + ": selected modes", ...
+ylabel(ax, 'Energy-flux magnitude at fixed $\ell$', 'Interpreter', 'latex');
+title(ax, panelTitle, ...
     'Interpreter', 'none', 'FontName', 'Times New Roman');
+if ~isempty(panelLabel)
+    subtitle(ax, panelLabel, 'Interpreter', 'latex');
+end
 legend(ax, 'Location', 'best', 'Box', 'off', 'Interpreter', 'none', 'FontName', 'Times New Roman');
 if output ~= ""
     exportgraphics(fig, output, 'Resolution', 180);
 end
 end
 
-function data = run_example(name, executable)
+function [data, panelTitle, panelLabel] = run_example(name, executable)
 root = fileparts(fileparts(mfilename('fullpath')));
 cases = readtable(fullfile(root,'examples','cases.tsv'), 'FileType', 'text', ...
     'Delimiter', '\t', 'TextType', 'string', 'VariableNamingRule', 'preserve');
@@ -68,6 +72,8 @@ row = find(cases.name == name);
 if numel(row) ~= 1
     error('Unknown example "%s". Available examples: %s.', name, strjoin(cases.name, ', '));
 end
+panelTitle = cases.plot_title(row);
+panelLabel = [cases.orbit_label(row); cases.mode_label(row)];
 if ~isfile(executable)
     error('Supply the path to the compiled gwflux executable as the second argument.');
 end

@@ -35,7 +35,7 @@ enum class Family { generic, eccentric, spherical, circular };
 bool has_radial_motion(Family f) { return f==Family::generic || f==Family::eccentric; }
 bool has_polar_motion(Family f) { return f==Family::generic || f==Family::spherical; }
 struct Options {
-    int nr=61, nt=61, threads=1, lz_sign=1;
+    int nr=129, nt=129, threads=1, lz_sign=1;
     double tol=1e-6;
     bool midpoint=false, time_grid=false;
 };
@@ -54,6 +54,7 @@ gwflux circular [orbit|sum] a r0 ellmax [options]   (positive Lz, n=k=0)
 gwflux circular mode a r0 ell m [options]
 gwflux circular list a r0 modes.txt [options]        (rows: ell m)
 Options: --nr N --nt N --threads N --tol T --midpoint --time-grid
+Default phase grid: 128 intervals (129 endpoint nodes) per varying half-period.
 Units: G=c=M=1. Signed energy flux per squared source mass. Indices: ell,m,n,k.
 list takes four integers per line; it returns each listed mode without multiplicities.
 sum covers all signed m,n,k in the box and both energy channels. Its JSON includes

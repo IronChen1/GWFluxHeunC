@@ -34,6 +34,8 @@ Keep the MinGW `bin` directory on PATH when running this build, including from M
 
 ## Compute the orbit-averaged flux
 
+The default uniform phase grid has **128 intervals per half-period** in each varying direction. Both endpoints are included, so a generic Kerr orbit uses **129 radial nodes and 129 polar nodes**. This is equivalent to passing `--nr 129 --nt 129`. An equatorial eccentric orbit uses only the radial grid, a spherical orbit uses only the polar grid, and a circular equatorial orbit needs neither phase integral. Use `--nr` and `--nt` to specify a different resolution.
+
 Each line is a complete example. The output is JSON; `flux_inf` and `flux_hor` are the energy fluxes at infinity and into the horizon. A negative horizon flux denotes superradiant extraction. Use geometric units with $G=c=M=1$; the energy fluxes are normalized by the squared small-body mass in these units. The orbital inputs are the dimensionless spin $a/M$, semi-latus rectum $p/M$, eccentricity $e$, and inclination parameter $x_I=\cos I$. For a constant-radius orbit $p=r_0$. The circular equatorial entry uses positive axial angular momentum and signed black-hole spin.
 
 ```sh
@@ -47,7 +49,7 @@ build/gwflux circular orbit 0.34620082222366028 10.068290089807739 18
 build/gwflux spherical orbit 0.7375 10.037189478843736 0.525 18 18 --nt 129
 
 # Eccentric, inclined Kerr: ell_max=17, |n|<=15, |k|<=14, I=20 degrees
-build/gwflux orbit 0.9 6 0.1 0.9396926207859084 17 15 14 --nr 129 --nt 129
+build/gwflux orbit 0.9 6 0.1 0.9396926207859084 17 15 14
 ```
 
 | Example | Energy flux at infinity | Energy flux into the horizon |
@@ -59,16 +61,21 @@ build/gwflux orbit 0.9 6 0.1 0.9396926207859084 17 15 14 --nr 129 --nt 129
 
 These finite harmonic sums include both signs of the radiating modes. All four examples passed the solver's empirical tail and quadrature checks at its default tolerance of $10^{-6}$. Inspect `tail_pass` and `grid_pass` when changing an orbit. Exit status 2 from `orbit` means a finite sum was produced and at least one check still needs refinement. Increase the mode bounds for the affected tail or the number of nodes for a failed grid check. `--nr` and `--nt` count nodes on a half-period, including both endpoints. Add e.g. `--threads 4` to parallelize the sum in an OpenMP build.
 
-## Plot a mode spectrum
+## Energy flux at each multipole degree
 
-Choose an example name from `schwarzschild_eccentric`, `kerr_circular`, `kerr_spherical`, and `kerr_generic`. The plotting functions call C++, group the **listed modes** by multipole degree and show the magnitude of each signed sum at infinity and the horizon. The four mode lists and their exact run parameters are in [examples/cases.tsv](examples/cases.tsv). A list counts each supplied $(\ell,m,n,k)$ once. These particular lists select positive $m$ and nonnegative sidebands, so their sums differ from the orbit averages above.
+![Four panels showing energy-flux magnitude at infinity and at the horizon versus multipole degree, with the orbit parameters and included modes in each panel](examples/mode_spectra.png)
 
-![Energy-flux spectra from the four supplied mode lists](examples/mode_spectra.png)
+**Energy flux by multipole degree $\ell$ for the four example mode lists.** Each panel follows one orbit. Each point uses only the modes at the indicated $\ell$. The blue circles show energy radiated to infinity. The red squares show the magnitude of the signed horizon flux after summing those modes. The vertical axis is logarithmic. The underlying CSV retains the sign of the horizon flux.
+
+For example, in the lower-right panel (generic Kerr), the point at $\ell=2$ sums $m=1,2$, $n=0,\ldots,4$ and $k=0,\ldots,3$. At $\ell=3$, the sum starts afresh with $m=1,2,3$ and the same sidebands. Each listed mode counts once. Within this sample the low multipoles dominate, and the horizon magnitude falls faster with $\ell$ than the flux at infinity. To assess the accuracy of a whole-orbit flux, use the quadrature and mode-tail checks in [Compute the orbit-averaged flux](#compute-the-orbit-averaged-flux).
+
+The panel labels give rounded orbital parameters and the included mode ranges. [Example commands with full-precision parameters](examples/cases.tsv) · [Schwarzschild eccentric modes](examples/schwarzschild_eccentric.modes) · [Kerr circular modes](examples/kerr_circular.modes) · [Kerr spherical modes](examples/kerr_spherical.modes) · [Generic Kerr modes](examples/kerr_generic.modes)
 
 **Python** (with Matplotlib):
 
 ```sh
 python -m pip install --upgrade matplotlib
+python plot/plot_flux.py all --exe build/gwflux --output examples/mode_spectra.png
 python plot/plot_flux.py kerr_generic --exe build/gwflux --output kerr_generic.png
 # Windows (MinGW):
 # python plot/plot_flux.py kerr_generic --exe build/gwflux.exe --output kerr_generic.png

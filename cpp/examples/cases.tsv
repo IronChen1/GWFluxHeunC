@@ -1,5 +1,5 @@
-name	arguments	modes	ref_flux_inf	ref_flux_hor
-schwarzschild_eccentric	eccentric list 0 9.9888347820624936 0.42857510266944454 examples/schwarzschild_eccentric.modes --nr 129	4032	4.1869706738582901e-05	4.7254530741076899e-08
-kerr_circular	circular list 0.34620082222366028 10.068290089807739 examples/kerr_circular.modes	299	2.7372670047639031e-05	-8.9246352549556184e-09
-kerr_spherical	spherical list 0.7375 10.037189478843736 0.525 examples/kerr_spherical.modes --nt 129	3135	2.1814812690512683e-05	-1.6222395625703858e-08
-kerr_generic	list 0.9 6 0.1 0.9396926207859084 examples/kerr_generic.modes --nr 129 --nt 129	3400	0.0002872348622998063	-2.0105178757072219e-06
+name	arguments	modes	ref_flux_inf	ref_flux_hor	plot_title	orbit_label	mode_label
+schwarzschild_eccentric	eccentric list 0 9.9888347820624936 0.42857510266944454 examples/schwarzschild_eccentric.modes --nr 129	4032	4.1869706738582901e-05	4.7254530741076899e-08	Eccentric Schwarzschild	$a/M=0,\ p/M=9.9888,\ e=0.4286,\ x_I=1$	$m=1,\ldots,\ell;\quad n=0,\ldots,15;\quad k=0$
+kerr_circular	circular list 0.34620082222366028 10.068290089807739 examples/kerr_circular.modes	299	2.7372670047639031e-05	-8.9246352549556184e-09	Circular equatorial Kerr	$a/M=0.3462,\ p/M=10.0683,\ e=0,\ x_I=1$	$m=1,\ldots,\ell;\quad n=k=0$
+kerr_spherical	spherical list 0.7375 10.037189478843736 0.525 examples/kerr_spherical.modes --nt 129	3135	2.1814812690512683e-05	-1.6222395625703858e-08	Spherical Kerr	$a/M=0.7375,\ p/M=10.0372,\ e=0,\ x_I=0.525$	$m=1,\ldots,\ell;\quad n=0;\quad k=0,\ldots,14$
+kerr_generic	list 0.9 6 0.1 0.9396926207859084 examples/kerr_generic.modes --nr 129 --nt 129	3400	0.0002872348622998063	-2.0105178757072219e-06	Generic Kerr	$a/M=0.9,\ p/M=6,\ e=0.1,\ x_I=0.9397$	$m=1,\ldots,\ell;\quad n=0,\ldots,4;\quad k=0,\ldots,3$

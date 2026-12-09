@@ -19,6 +19,14 @@ cmake --build cpp/build
 
 The JSON output includes `flux_inf` (energy radiated to infinity) and `flux_hor` (energy flowing into the horizon). For Windows build commands, mode cutoffs, expected fluxes and plotting instructions for eccentric Schwarzschild, circular equatorial Kerr, spherical Kerr and generic Kerr orbits, see the [C++ guide](cpp/README.md).
 
+The C++ solver uses a uniform grid of **128 intervals per varying half-period** by default. For a generic Kerr orbit this gives $129\times129$ nodes including the endpoints, equivalent to `--nr 129 --nt 129`.
+
+## Energy flux by multipole degree
+
+![Energy flux by multipole degree for four orbits: eccentric Schwarzschild, circular equatorial Kerr, spherical Kerr and generic Kerr](cpp/examples/mode_spectra.png)
+
+Each panel follows a single orbit. Each blue circle gives the energy flux to infinity from the example modes at **that value of $\ell$**. Each red square gives the absolute value of their signed horizon flux. For the generic Kerr orbit (lower right), each $\ell$ includes $m=1,\ldots,\ell$, $n=0,\ldots,4$ and $k=0,\ldots,3$. The downward trend shows how the flux is distributed among multipoles in that sample. [Mode lists, orbit parameters and plotting commands](cpp/README.md#energy-flux-at-each-multipole-degree)
+
 ## MATLAB application
 
 Download the [Windows](Package/Windows/) or [Linux](Package/Linux/) installer. Download every part for your platform (`.z01`, `.z02`, …, `.zip`) into one directory, then open the final `.zip` with a split-archive extractor. Each directory also includes a BitTorrent download option. For help with the packages, contact **ckchen@mail.bnu.edu.cn**.
