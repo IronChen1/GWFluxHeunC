@@ -1,6 +1,6 @@
 # Reproduce the numerical checks
 
-Start in the repository root after completing the [CMake build](../BUILD.md).
+Start in the repository root after completing the [CMake build](../README.md#build).
 
 ```sh
 cd build
