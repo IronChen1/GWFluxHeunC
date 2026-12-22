@@ -14,13 +14,15 @@ struct RadialSolutions {
     double outgoing_launch_relative_error=std::numeric_limits<double>::quiet_NaN();
 };
 
-// Homogeneous spin -2 radial solutions in units G=c=M=1. The normalization,
+// Homogeneous spin -2 or scalar radial solutions in units G=c=M=1. The normalization,
 // infinity matching direction, and sign of W are those of the Table 5 solver.
 inline RadialSolutions radial_solutions(double a,int m,double w,double lambda,
-                                        const std::vector<double>& radius) {
-    if (!(std::abs(a)<1. && w>0. && std::isfinite(w) && std::isfinite(lambda)) || radius.empty())
-        throw std::invalid_argument("Invalid spin -2 radial mode or empty radius grid.");
-    constexpr double s=-2.;
+                                        const std::vector<double>& radius,
+                                        bool extended_steps=false, int spin_weight=-2) {
+    if ((spin_weight!=-2 && spin_weight!=0) ||
+        !(std::abs(a)<1. && w>0. && std::isfinite(w) && std::isfinite(lambda)) || radius.empty())
+        throw std::invalid_argument("Expected spin weight -2 or 0, valid radial mode and nonempty radius grid.");
+    const double s=spin_weight;
     const Complex i(0.,1.);
     const double h=std::sqrt(1.-a*a), rp=1.+h, rm=1.-h, rx=rp-rm;
     const double u=rm-rp,a2=a*a,r2=rp*rp;
@@ -75,12 +77,14 @@ inline RadialSolutions radial_solutions(double a,int m,double w,double lambda,
         R.resize(order.size()); D.resize(order.size()); DD.resize(order.size());
         radial_march(grid.data(),grid.size(),v,d,w,lambda,.8,a,m,[&](std::size_t j,Complex value,Complex deriv) {
             const double t=grid[j],del=(t-rp)*(t-rm),K=w*(t*t+a2)-a*m;
-            const Complex potential=(K*K+4.*i*(t-1.)*K)/del-8.*i*w*t-lambda;
+            const Complex potential=spin_weight==0 ? Complex(K*K/del-lambda)
+                : (K*K+4.*i*(t-1.)*K)/del-8.*i*w*t-lambda;
             const auto k=order[j];
-            R[k]=value; D[k]=deriv; DD[k]=(2.*(t-1.)*deriv-potential*value)/del;
+            R[k]=value; D[k]=deriv;
+            DD[k]=(-2.*(s+1.)*(t-1.)*deriv-potential*value)/del;
             heun::check({value,deriv});
             if (!heun::finite(DD[k])) throw std::runtime_error("Nonfinite radial second derivative.");
-        });
+        },extended_steps,spin_weight);
     }
     // Delta^(s+1)(Rin Rup' - Rup Rin') = 2 i omega B_inc for our
     // normalization. Choose the least-cancelled orbital sample.
@@ -92,7 +96,8 @@ inline RadialSolutions radial_solutions(double a,int m,double w,double lambda,
         const double conditioning=std::abs(left/scale-right/scale)/(std::abs(left/scale)+std::abs(right/scale));
         if (conditioning>best) {
             best=conditioning;
-            result.W=(left-right)/((radius[j]-rp)*(radius[j]-rm));
+            const double del=(radius[j]-rp)*(radius[j]-rm);
+            result.W=spin_weight==0 ? (left-right)*del : (left-right)/del;
         }
     }
     result.orbital_W_condition=best>0. ? 1./best : std::numeric_limits<double>::infinity();

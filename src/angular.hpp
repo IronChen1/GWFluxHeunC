@@ -1,5 +1,6 @@
 #ifndef GWFLUX_GENERIC_ANGULAR_HPP
 #define GWFLUX_GENERIC_ANGULAR_HPP
+#include "methods.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,12 +23,14 @@ namespace angular_detail {
 
 using Matrix = std::vector<std::vector<double>>;
 
+template<int spin=-2>
 inline Matrix angular_operator(int size,int j0,int m,double g) {
-    constexpr int spin=-2;
     std::vector<double> diagonal(size+1), upper(size+1);
     for(int i=0;i<=size;++i) {
         const double j=j0+i, k=j+1;
-        diagonal[i]=-double(m)*spin/(j*(j+1));
+        // The scalar cos(theta) operator has zero diagonal, including j=m=0.
+        if constexpr(spin==0) diagonal[i]=0;
+        else diagonal[i]=-double(m)*spin/(j*(j+1));
         upper[i]=std::sqrt((k*k-m*m)*(k*k-spin*spin)/(k*k*(4*k*k-1)));
     }
     Matrix H(size,std::vector<double>(size));
@@ -185,20 +188,23 @@ inline const SphericalBasis& basis_for(int m,const std::vector<double>& theta,in
 }
 } // namespace angular_detail
 
-inline Angular make_angular(int ell,int m,double g,const std::vector<double>& theta) {
-    using namespace angular_detail;
-    constexpr int s=-2;
-    if(ell<2 || m < -ell || m>ell || !std::isfinite(g))
-        throw std::invalid_argument("Invalid spin -2 angular mode.");
-    const int j0=std::max(2,std::abs(m));
+} // namespace gwflux
+#include "spectral_band.hpp"
+namespace gwflux {
+
+namespace angular_detail {
+template<int s>
+inline std::vector<double> spectral_coefficients(int ell,int m,double g,bool band,double& lambda) {
+    const int j0=std::max(std::abs(s),std::abs(m));
     int size=std::max(20,ell-j0+12+int(std::ceil(2*std::abs(g))));
     std::vector<double> old,b;
-    double lambda=0;
     const double eps=std::numeric_limits<double>::epsilon();
     if(g==0) {
         b.assign(ell-j0+1,0.); b.back()=1.; lambda=double(ell)*(ell+1)-s*(s+1);
     } else for(int attempt=0;attempt<8;++attempt,size+=8) {
-        b=eigenmode(angular_operator(size,j0,m,g),ell-j0,lambda);
+        const auto h=angular_operator<s>(size,j0,m,g);
+        if(band) b=isolated_mode(h,ell-j0,lambda);
+        if(!band || b.empty()) b=eigenmode(h,ell-j0,lambda);
         double tail=0,change=0;
         for(int i=size-4;i<size;++i) tail+=std::abs(b[i]);
         for(int i=0;i<size;++i) change+=std::abs(b[i]-(i<int(old.size())?old[i]:0));
@@ -206,7 +212,39 @@ inline Angular make_angular(int ell,int m,double g,const std::vector<double>& th
         if(attempt==7) throw std::runtime_error("Angular harmonic truncation did not converge.");
         old=b;
     }
-    Angular out{}; out.lambda=lambda;
+    return b;
+}
+} // namespace angular_detail
+
+// Scalar S(theta) exp(i m phi) has unit norm on the sphere. The separation
+// constant is the radial lambda = A + g^2 - 2 m g, as for the spin -2 branch.
+inline Angular make_scalar_angular(int ell,int m,double g,const std::vector<double>& theta) {
+    using namespace angular_detail;
+    if(ell<0 || m < -ell || m>ell || !std::isfinite(g))
+        throw std::invalid_argument("Invalid scalar angular mode.");
+    Angular out{};
+    const auto b=spectral_coefficients<0>(ell,m,g,true,out.lambda);
+    const int j0=std::abs(m);
+    // The spin -2 basis cache starts at max(2,|m|) and omits scalar l=0,1.
+    out.S.reserve(theta.size());
+    for(double t:theta) {
+        double S=0,cS=0;
+        for(int i=0;i<int(b.size());++i)
+            if(b[i]!=0) compensated_add(b[i]*spherical(0,j0+i,m,t),S,cS);
+        out.S.push_back(S);
+    }
+    return out;
+}
+
+inline Angular make_angular_spectral(int ell,int m,double g,const std::vector<double>& theta,
+                                     bool band=true) {
+    using namespace angular_detail;
+    constexpr int s=-2;
+    if(ell<2 || m < -ell || m>ell || !std::isfinite(g))
+        throw std::invalid_argument("Invalid spin -2 angular mode.");
+    const int j0=std::max(2,std::abs(m));
+    Angular out{};
+    const auto b=spectral_coefficients<s>(ell,m,g,band,out.lambda);
     SphericalBasis temporary{};
     const auto& basis=basis_for(m,theta,static_cast<int>(b.size()),temporary);
     for(std::size_t j=0;j<theta.size();++j) {
@@ -226,6 +264,15 @@ inline Angular make_angular(int ell,int m,double g,const std::vector<double>& th
         out.S.push_back(S); out.L2S.push_back(T+gs*S); out.L1L2S.push_back(U+2*gs*T+gs*gs*S);
     }
     return out;
+}
+} // namespace gwflux
+#include "angular_heunc.hpp"
+#include "angular_shoot.hpp"
+namespace gwflux {
+inline Angular make_angular(int ell,int m,double g,const std::vector<double>& theta,
+                            AngularMethod method=AngularMethod::spectral) {
+    if(method==AngularMethod::heunc) return make_angular_shoot(ell,m,g,theta);
+    return make_angular_spectral(ell,m,g,theta);
 }
 } // namespace gwflux
 #endif

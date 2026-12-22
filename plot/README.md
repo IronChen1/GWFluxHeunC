@@ -1,6 +1,6 @@
 # Energy flux at each multipole degree
 
-Run the commands below from the repository root.
+Run the following commands from the repository root.
 
 ![Four panels showing energy-flux magnitude at infinity and at the horizon versus multipole degree, with the orbit parameters and included modes in each panel](../examples/mode_spectra.png)
 
@@ -20,7 +20,7 @@ python plot/plot_flux.py kerr_generic --exe build/gwflux --output kerr_generic.p
 # python plot/plot_flux.py kerr_generic --exe build/gwflux.exe --output kerr_generic.png
 ```
 
-If an existing Python installation reports a NumPy/Matplotlib binary incompatibility, create a virtual environment with `python -m venv .venv`. On Windows, use `.\.venv\Scripts\python.exe` for both Python commands above; on Linux use `./.venv/bin/python`.
+If an existing Python installation reports a NumPy/Matplotlib binary incompatibility, create a virtual environment with `python -m venv .venv`. On Windows, use `.\venv\Scripts\python.exe` for both Python commands above; on Linux use `./.venv/bin/python`.
 
 **MATLAB** (from the repository root, with the JVM enabled):
 

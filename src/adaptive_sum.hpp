@@ -10,6 +10,7 @@
 namespace gwflux {
 struct AdaptiveSum {
     long double flux_inf=0,flux_hor=0,grid_inf_change=0,grid_hor_change=0;
+    std::array<long double,3> inf_delta{},hor_delta{};
     long double ell_inf_tail=0,ell_hor_tail=0,n_inf_tail=0,n_hor_tail=0,k_inf_tail=0,k_hor_tail=0;
     std::uint64_t pairs=0,unresolved_n_strips=0,unresolved_k_sides=0;
     int ell_used=0,n_used=0,k_used=0;
@@ -83,6 +84,7 @@ struct RadialSlopes {
 
 struct Strip {
     Pair total,absolute,grid,tail;
+    std::array<Pair,3> delta{};
     bool radial_ok=true;
     int n_max=0;
     std::uint64_t pairs=0;
@@ -107,6 +109,7 @@ inline Strip radial_strip(const Orbit& o,const SourceGeometry& g,const RadialSlo
         result.total+=f;
         result.absolute+=ab;
         result.grid+={2.L*v.grid_inf_change,2.L*v.grid_hor_change};
+        for(unsigned i=0;i<3;++i) result.delta[i]+={2.L*v.inf_delta[i],2.L*v.hor_delta[i]};
         ++result.pairs;
         result.n_max=std::max(result.n_max,std::abs(n));
         return ab;
@@ -142,7 +145,8 @@ struct Work { int m,k,side; };
 
 inline AdaptiveSum adaptive_sum(const Orbit& orbit,const SourceGeometry& geometry,
                                 int ellmax,int nmax,int kmax,double tol,int threads,bool check_grid,
-                                void (*progress)(int,std::uint64_t,long double,long double)=nullptr) {
+                                void (*progress)(int,std::uint64_t,long double,long double)=nullptr,
+                                const Orbit* slope_orbit=nullptr) {
     using namespace adaptive_detail;
     if (ellmax<2 || nmax<0 || kmax<0 || threads<1 || !(tol>0. && tol<1.) ||
         std::max({ellmax,kmax,nmax})>std::numeric_limits<int>::max()/4)
@@ -150,7 +154,7 @@ inline AdaptiveSum adaptive_sum(const Orbit& orbit,const SourceGeometry& geometr
 #ifndef _OPENMP
     if(threads!=1) throw std::invalid_argument("Multiple threads require an OpenMP build.");
 #endif
-    const RadialSlopes slopes(orbit);
+    const RadialSlopes slopes(slope_orbit ? *slope_orbit : orbit);
     AdaptiveSum result;
     Pair total,grids,ntails,ktails;
     Tail lshells;
@@ -194,6 +198,10 @@ inline AdaptiveSum adaptive_sum(const Orbit& orbit,const SourceGeometry& geometr
                 result.n_used=std::max(result.n_used,v.n_max);
                 result.k_used=std::max(result.k_used,absk);
                 total+=v.total; shell+=v.absolute; m_scales[w.m]+=v.absolute;
+                for(unsigned i=0;i<3;++i) {
+                    result.inf_delta[i]+=v.delta[i].inf;
+                    result.hor_delta[i]+=v.delta[i].hor;
+                }
                 grids+=v.grid; ntails+=v.tail;
                 if(!v.radial_ok) ++result.unresolved_n_strips;
                 if(absk) {

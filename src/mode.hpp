@@ -4,7 +4,9 @@
 #include "angular.hpp"
 #include "orbit.hpp"
 #include "radial.hpp"
+#include <algorithm>
 #include <array>
+#include <type_traits>
 #include <cmath>
 #include <complex>
 #include <limits>
@@ -16,6 +18,7 @@ namespace gwflux {
 struct EnergyMode {
     double omega = 0, lambda = 0, flux_inf = 0, flux_hor = 0;
     double grid_inf_change = 0, grid_hor_change = 0;
+    std::array<double,3> inf_delta{},hor_delta{}; // thin r, thin theta, thin both
     // Amplitudes and separation constant belong to the positive-frequency representative.
     std::complex<double> Z_inf{}, Z_hor{};
 };
@@ -24,10 +27,24 @@ struct SourceGeometry {
     struct Cell { std::complex<double> rotation, conjugate_rho, rho_sum, rho_diff; };
     const Orbit* orbit;
     std::vector<Cell> cells;
+    int moments=0;
 };
 
-inline SourceGeometry make_source_geometry(const Orbit& o) {
+inline SourceGeometry make_source_geometry(const Orbit& o, bool allow_moments=true) {
     SourceGeometry g{&o,{}};
+    // Factor only genuinely 2-D grids in a rapidly convergent regime.
+    // The omitted tail of (1-z)^-2 is bounded by (N+1)*q^N/(1-q)^2.
+    // This bounds the kernel expansion, not the relative flux error.
+    if (allow_moments && o.r.size()>=65 && o.theta.size()>=65) {
+        const double q=std::abs(o.a)/ *std::min_element(o.r.begin(),o.r.end());
+        if (q>=0. && q<=0.25) {
+            int count=1;
+            for (double power=q; (count+1)*power>1.e-20*(1-q)*(1-q); power*=q)
+                ++count;
+            g.moments=count;
+            return g;
+        }
+    }
     g.cells.reserve(o.r.size()*o.theta.size());
     for (double theta:o.theta) {
         const double ac=o.a*std::cos(theta);
@@ -45,12 +62,72 @@ namespace source_detail {
 using C = std::complex<double>;
 
 struct Integral {
-    C value{}, compensation{};
+    C sum{}, correction{};
     void add(C term) {
-        const C increment = term-compensation;
-        const C next = value+increment;
-        compensation = (next-value)-increment;
-        value = next;
+        // TwoSum recovers the roundoff of each addition, even when the
+        // next term is larger than the running sum after cancellation.
+        const C next = sum + term;
+        const C part = next - sum;
+        correction += (sum - (next - part)) + (term - part);
+        sum = next;
+    }
+    C value() const { return sum + correction; }
+};
+
+// The radial and polar dependence couples through z=-i*a*cos(theta)/r.
+// For |z| small, expand (1-z)^-1 and (1-z)^-2. Sum over the polar
+// coordinate before applying the oscillatory radial factors.
+struct PolarMoments {
+    // Keep extra precision while forming the moments on platforms where
+    // long double has a wider mantissa. Otherwise use compensated sums.
+    struct Compensated {
+        double sum=0., extra=0.;
+        void operator+=(double x) {
+            const double next=sum+x, part=next-sum;
+            extra+=(sum-(next-part))+(x-part);
+            sum=next;
+        }
+        explicit operator double() const { return sum+extra; }
+    };
+    using Real=std::conditional_t<(std::numeric_limits<long double>::digits >
+                                   std::numeric_limits<double>::digits),long double,Compensated>;
+    using Row = std::array<Real,5>;
+    // Columns: nn*U, nn*a*sin(theta)*T, nm*T, nm*a*sin(theta)*S, mm*S.
+    std::vector<Row> coefficients;
+    explicit PolarMoments(int count) : coefficients(count) {}
+    void add(double cost, double x, double y, double z, double w, double v) {
+        long double power=1;
+        for (auto& row : coefficients) {
+            row[0]+=power*x; row[1]+=power*y;
+            row[2]+=power*z; row[3]+=power*w; row[4]+=power*v;
+            power*=cost;
+        }
+    }
+    struct Factors {
+        C rot_u,bar_t,rot_t,sum_t,diff_s,rot_s,bar_s;
+    };
+    Factors evaluate(double a, double radius) const {
+        // rotation=2/(1-z)-1, bar=-1/[r(1-z)], sum=-2/[r(1-z)^2],
+        // diff=2z/[r(1-z)^2]. Horner's rule uses -i*q at each step.
+        const double q=a/radius;
+        Factors out{};
+        for(int s=int(coefficients.size())-1;s>=0;--s){
+            const auto& b=coefficients[s];
+            const double factor=s?2.:1.;
+            auto step=[q](C v,double b){return C(b+q*v.imag(),-q*v.real());};
+            out.rot_u=step(out.rot_u,factor*double(b[0]));
+            out.bar_t=step(out.bar_t,double(b[1]));
+            out.rot_t=step(out.rot_t,factor*double(b[2]));
+            out.sum_t=step(out.sum_t,(s+1)*double(b[2]));
+            out.diff_s=step(out.diff_s,s*double(b[3]));
+            out.rot_s=step(out.rot_s,factor*double(b[4]));
+            out.bar_s=step(out.bar_s,double(b[4]));
+        }
+        out.bar_t/=-radius;
+        out.sum_t*=-2./radius;
+        out.diff_s*=2./radius;
+        out.bar_s/=-radius;
+        return out;
     }
 };
 
@@ -88,9 +165,9 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
         m=-m; n=-n; k=-k;
     }
     const double w = std::abs(out.omega), a = o.a;
-    const auto ang = make_angular(ell,m,a*w,o.theta);
+    const auto ang = make_angular(ell,m,a*w,o.theta,o.methods.angular);
     const double lambda = out.lambda = ang.lambda;
-    const auto rs = radial_solutions(a,m,w,lambda,o.r);
+    const auto rs = radial_solutions(a,m,w,lambda,o.r,o.methods.long_steps(o.e));
     if (std::abs(rs.W)==0 || !std::isfinite(std::abs(rs.W)))
         throw std::runtime_error("Nonfinite or zero radial Wronskian.");
 
@@ -106,8 +183,18 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
     for (std::size_t j=0;j<o.r.size();++j) {
         const double r=o.r[j], r2a2=r*r+a*a, D=r2a2-2*r;
         const double P=o.E*r2a2-a*o.L, u=o.ur[j], kd=(r2a2*w-m*a)/D;
-        const double phase=w*o.dt_r[j]-m*o.dphi_r[j]+n*o.qr[j];
-        const double cp=std::cos(phase), sp=std::sin(phase);
+        double cp,sp;
+        if(o.precise.empty()) {
+            const double phase=w*o.dt_r[j]-m*o.dphi_r[j]+n*o.qr[j];
+            cp=std::cos(phase); sp=std::sin(phase);
+        } else {
+            const auto& q=o.precise[j];
+            const long double phase=w*q.dt-m*q.dphi+n*q.q;
+            // A first-order rotation restores the small part lost in casting the angle.
+            const double t=double(phase), tail=double(phase-t);
+            const double c=std::cos(t), s=std::sin(t);
+            cp=c-s*tail; sp=s+c*tail;
+        }
         const double wr=source_detail::weight(j,o.r.size(),o.midpoint)*o.radial_jacobian[j];
         rgrid.push_back({kd,1./(sqrt2*D),1./(2*D*D),wr*2*cp,
             C(kd*kd,2*w*r/D-2*(r-1)*kd/D),
@@ -116,6 +203,7 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
 
     source_detail::Integral inf,hor;
     std::array<source_detail::Integral,3> sub_inf{},sub_hor{};
+    source_detail::PolarMoments all(geometry.moments),even(CheckGrid?geometry.moments:0);
     for (std::size_t h=0;h<o.theta.size();++h) {
         const double st=std::sin(o.theta[h]);
         const double S=ang.S[h], T=ang.L2S[h], U=ang.L1L2S[h];
@@ -125,6 +213,15 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
         const double wt=source_detail::weight(h,o.theta.size(),o.midpoint);
         const double nn_h=wt*2*ct, nm_h=wt*sqrt2*(H*ct+v*sp);
         const double mm_h=wt*((v*v-H*H)*ct-2*H*v*sp);
+        if (geometry.moments) {
+            const double cost=std::cos(o.theta[h]);
+            auto add=[&](source_detail::PolarMoments& moments) {
+                moments.add(cost,nn_h*U,nn_h*(a*st*T),nm_h*T,nm_h*(a*st*S),mm_h*S);
+            };
+            add(all);
+            if constexpr(CheckGrid) if(h%2==0) add(even);
+            continue;
+        }
         const auto* cells=geometry.cells.data()+h*o.r.size();
         for (std::size_t j=0;j<o.r.size();++j) {
             const auto& r=rgrid[j];
@@ -152,13 +249,40 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
         }
     }
 
+    if (geometry.moments) for (std::size_t j=0;j<o.r.size();++j) {
+        const auto& r=rgrid[j];
+        const C nn=-r.nn*r.inverse_2_D2;
+        const C nm=I*r.nm*r.inverse_sqrt2_D;
+        const double mm=r.cosine_pair*.25;
+        auto source=[&](const source_detail::PolarMoments& moments) {
+            const auto c=moments.evaluate(a,o.r[j]);
+            const C A=nn*(c.rot_u+2.*I*c.bar_t)
+                +nm*(c.sum_t-I*r.kd*c.rot_t+r.kd*c.diff_s)
+                +mm*(c.rot_s*r.derivative_factor+2.*I*r.kd*c.bar_s);
+            const C B=nm*(c.rot_t+I*c.diff_s)+2*mm*(I*r.kd*c.rot_s-c.bar_s);
+            const C F=-mm*c.rot_s;
+            return std::array<C,2>{A*rs.in[j]+B*rs.din[j]+F*rs.d2in[j],
+                                   A*rs.up[j]+B*rs.dup[j]+F*rs.d2up[j]};
+        };
+        const auto both=source(all);
+        inf.add(both[0]); hor.add(both[1]);
+        if constexpr (CheckGrid) {
+            const auto half=source(even);
+            sub_inf[1].add(half[0]); sub_hor[1].add(half[1]);
+            if(j%2==0) {
+                sub_inf[0].add(both[0]); sub_hor[0].add(both[1]);
+                sub_inf[2].add(half[0]); sub_hor[2].add(half[1]);
+            }
+        }
+    }
+
     // The computational radial coordinate u is uniform even for a time-mapped qr(u).
     // A constant coordinate integrates exactly over its full half-period.
     const double area=(pi/(fixed_r?1:o.r.size()-(o.midpoint?0:1)))
                      *(pi/(fixed_theta?1:o.theta.size()-(o.midpoint?0:1)));
     const C norm=(2*area/pi)/(rs.W*o.Gamma);
-    out.Z_inf=norm*inf.value;
-    out.Z_hor=norm*hor.value;
+    out.Z_inf=norm*inf.value();
+    out.Z_hor=norm*hor.value();
     const double rr=std::sqrt(1-a*a), rp=1+rr, kappa=w-m*a/(2*rp), eps=rr/(4*rp);
     const double amw=a*m*w, aaww=a*a*w*w;
     const double starobinsky=((lambda+2)*(lambda+2)+4*amw-4*aaww)
@@ -177,12 +301,14 @@ inline EnergyMode compute_mode_impl(const Orbit& o, const SourceGeometry& geomet
         const double step_factors[]={radial_step,polar_step,radial_step*polar_step};
         for (std::size_t i=0;i<3;++i) {
             const C sub_norm=step_factors[i]*norm;
-            const double ei=std::norm(sub_norm*sub_inf[i].value)/(4*pi*w*w);
-            const double eh=absorption*std::norm(sub_norm*sub_hor[i].value)/(4*pi*w*w);
+            const double ei=std::norm(sub_norm*sub_inf[i].value())/(4*pi*w*w);
+            const double eh=absorption*std::norm(sub_norm*sub_hor[i].value())/(4*pi*w*w);
             if (!std::isfinite(ei) || !std::isfinite(eh))
                 throw std::runtime_error("Nonfinite nested-grid energy flux.");
-            out.grid_inf_change=std::max(out.grid_inf_change,std::abs(ei-out.flux_inf));
-            out.grid_hor_change=std::max(out.grid_hor_change,std::abs(eh-out.flux_hor));
+            out.inf_delta[i]=std::abs(ei-out.flux_inf);
+            out.grid_inf_change=std::max(out.grid_inf_change,out.inf_delta[i]);
+            out.hor_delta[i]=std::abs(eh-out.flux_hor);
+            out.grid_hor_change=std::max(out.grid_hor_change,out.hor_delta[i]);
         }
     }
     return out;
